@@ -1,9 +1,7 @@
-// Paste your Firebase web app settings here (Firebase console > Project settings > Your apps > Web app).
-// These values identify the project. They are not passwords and are safe to publish:
-// access is controlled by sign-in and by the rules in firestore.rules.
+// Public Firebase web identifiers for Sticky Codes.
 window.STICKY_FIREBASE_CONFIG = {
-  apiKey: "PASTE_API_KEY",
-  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-  projectId: "PASTE_PROJECT_ID",
-  appId: "PASTE_APP_ID"
+  apiKey: "AIzaSyBLVOTCg0IBfuF8l9WEmp1Wg0FnsiGbAwg",
+  authDomain: "sticky-codes-39294.firebaseapp.com",
+  projectId: "sticky-codes-39294",
+  appId: "1:17482107762:web:5e807d760797462fb92beb"
 };
