@@ -669,7 +669,7 @@ function buildReader() {
     renderMini(); return;
   }
   const notes = visNotes();
-  r.innerHTML = notes.map(n => `<section class="note" data-note="${esc(n.id)}" id="note-${esc(n.id)}"><header class="nhead"><div class="nh-main"><span class="date">${longDate(n.date)}</span><span class="tchip" style="--c:var(--${TYPE_COL[n.type] || 'yellow'})">${esc(TYPES[n.type] || 'Source')}</span><span class="ntitle">${esc(n.title)}</span><span class="nmeta">${esc([n.site, n.team !== n.title ? n.team : ''].filter(Boolean).join(' · '))}</span></div><span class="nh-tools"><button class="mini" data-act="add-pic-end" title="Add a picture at the end of this note">+ Picture</button><button class="mini" data-act="note-menu" aria-label="Source options">&#8943;</button></span></header>${U.noteMenu === n.id ? noteMenuHtml(n) : ''}${n.paras.map((b, i) => blockHtml(n, b, i)).join('')}</section>`).join('');
+  r.innerHTML = notes.map(n => `<section class="note" data-note="${esc(n.id)}" id="note-${esc(n.id)}"><header class="nhead"><div class="nh-main"><span class="date">${longDate(n.date)}</span><span class="tchip" style="--c:var(--${TYPE_COL[n.type] || 'yellow'})">${esc(TYPES[n.type] || 'Source')}</span><span class="ntitle">${esc(n.title)}</span><span class="nmeta">${esc([n.site, n.team !== n.title ? n.team : ''].filter(Boolean).join(' · '))}</span></div><span class="nh-tools"><button class="mini" data-act="add-pic-end" title="Add a picture at the end of this note">+ Picture</button><button class="mini" data-act="note-menu" aria-label="Source options" title="Source options">&#8943;</button></span></header>${U.noteMenu === n.id ? noteMenuHtml(n) : ''}${n.paras.map((b, i) => blockHtml(n, b, i)).join('')}</section>`).join('');
   if (picIO) picIO.disconnect();
   $$('.stage img', r).forEach(im => { if (picIO) picIO.observe(im); else hydrateEl(im); });
   paint();
@@ -1288,16 +1288,18 @@ document.addEventListener('drop', async e => {
   toast(got.length ? `Added ${got.length} source${got.length === 1 ? '' : 's'}${errs.length ? `. ${errs.length} could not be read.` : ''}` : (errs[0] || 'Nothing could be read from that.'), !!got.length);
 });
 function loadExample() {
-  const paras = ['This is a made-up example so you can try the board. Delete it from the source menu once your own notes are in.',
-    'The seed swap opened at ten in the library basement. Marguerite had already claimed the long table by the radiator and was sorting envelopes into shoeboxes by season, waving newcomers toward the sign-in sheet without looking up.',
-    'A man in a delivery jacket hovered by the door for several minutes. When he finally stepped in he apologized for having nothing to trade. Marguerite pressed three envelopes of beans into his hands and said, “You bring something back in the fall. That is the trade.”',
-    'By noon the regulars had drifted to the back to argue about tomato blight. The newcomers stayed near the door, comparing envelopes and photographing the handwritten labels.'];
-  const mk = (p, frag) => { const so = paras[p].indexOf(frag); return {id: uid('x_'), noteId: 'n_example', sp: p, so, ep: p, eo: so + frag.length, text: frag, t: Date.now()}; };
+  const paras = [
+    'This is a made-up example so you can try the board. Once your own notes are in, click the three dots (⋯) beside + Picture at the top right of this field note. Choose Delete source, then Delete to confirm.',
+    'At six, eight players had split into two teams on the small field. A ninth stood outside the touchline with her coat folded over one arm. When the ball rolled to her feet, she stopped it and waited for someone to come get it.',
+    '“What color am I?” she asked. A player in blue pulled off her pinnie and tossed it over. “Blue. I’ve got another one in my bag.” She pointed to a spot by the left post. On the next play, she passed to the new player and called her by the name she had just learned.',
+    'Ten minutes later another player arrived and stopped at the same touchline. Before anyone else looked up, the woman in the borrowed pinnie waved her onto the field.'];
+  const noteId = uid('n_'), themeId = uid('t_');
+  const mk = (p, frag) => { const so = paras[p].indexOf(frag); return {id: uid('x_'), noteId, sp: p, so, ep: p, eo: so + frag.length, text: frag, t: Date.now()}; };
   act(() => {
-    S.notes.push({id: 'n_example', title: 'Example: Saturday seed swap', date: today(), type: 'FN', site: 'Made-up example', team: '', paras, added: Date.now()});
-    S.themes.push({id: 't_example', name: 'Example theme: reciprocity', color: 'pink', order: 0});
-    S.codes.push({id: 'c_example1', name: 'Deferring the debt', def: 'A gift is reframed as a trade to be settled later.', themeId: 't_example', color: 'cyan', order: 0, excerpts: [mk(2, 'You bring something back in the fall. That is the trade.')]});
-    S.codes.push({id: 'c_example2', name: 'Keeping to the doorway', def: '', themeId: 't_example', color: 'lime', order: 1, excerpts: [mk(2, 'hovered by the door for several minutes'), mk(3, 'The newcomers stayed near the door')]});
+    S.notes.push({id: noteId, title: 'Example: FieldNote File Name', date: today(), type: 'FN', site: 'Fictional pickup soccer game', team: '', paras, added: Date.now()});
+    S.themes.push({id: themeId, name: 'Joining the game', color: 'pink', order: 0});
+    S.codes.push({id: uid('c_'), name: 'Waiting for an invitation', def: 'A newcomer pauses at the edge of play until someone acknowledges her.', themeId, color: 'cyan', order: 0, excerpts: [mk(1, 'she stopped it and waited for someone to come get it.')]});
+    S.codes.push({id: uid('c_'), name: 'Making room', def: 'A player offers equipment or a place on the field to someone arriving.', themeId, color: 'lime', order: 1, excerpts: [mk(2, 'A player in blue pulled off her pinnie and tossed it over.'), mk(3, 'the woman in the borrowed pinnie waved her onto the field.')]});
   }, {notes: true});
 }
 
