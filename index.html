@@ -219,7 +219,7 @@ body.ro .save::before{background:var(--violet)}
 .gcard{width:min(540px,100%);display:flex;flex-direction:column;gap:14px;min-width:0}
 .gcard h1{font:800 34px/1 var(--display);margin:0 0 4px;letter-spacing:-.01em}
 .gcard h1::after{content:"";display:block;width:74px;height:8px;border-radius:9px;background:var(--pink);margin-top:8px}
-.gcard .landing-tagline{font-size:14px;line-height:1.5}.gcard .landing-tagline strong{color:var(--ink)}
+.gcard .landing-tagline{font-size:14px;line-height:1.5}
 .gcard h2{font:800 20px/1.2 var(--display);margin:0;text-wrap:balance}
 .gcard p{margin:0;color:var(--muted);max-width:62ch}
 .gbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:11px;min-width:0}
@@ -1556,7 +1556,7 @@ function gate(view) {
   G.view = view; g.hidden = false; $('#gcard').innerHTML = gateHtml(); G.err = ''; G.note = '';
   const f = $('#gcard [autofocus]'); if (f) f.focus();
 }
-const welcomeIntro = `<h1>Sticky Code</h1><p class="landing-tagline"><strong>A sticky-note wall for your qualitative research team.</strong> Code field notes, interviews, and archives side by side.</p>`;
+const welcomeIntro = `<h1>Sticky Code</h1><p class="landing-tagline">A sticky-note wall for your qualitative research team. Code field notes, interviews, and archives side by side.</p>`;
 function gateHtml() {
   const err = (G.err ? `<p class="gerr" role="alert">${esc(G.err)}</p>` : '') + (G.note ? `<p class="gok" role="status">${esc(G.note)}</p>` : '');
   const who = me ? `<div class="who">Signed in as ${esc(me.email)} <button class="linkbtn" data-g="signout">Sign out</button></div>` : '';
