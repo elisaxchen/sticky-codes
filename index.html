@@ -11,7 +11,8 @@
 </head>
 <body>
 <style>
-/* Layout: one-screen workbench. Date rail | scrolling notes with a flag margin and a minimap | sticky-note codebook grouped by theme. */
+.space-meter{display:grid;gap:4px;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px;font:13px/1.45 var(--ui)}.space-meter progress{width:100%;height:9px}.space-meter small{color:var(--muted)}.space-meter button{justify-self:start}.space-meter small:empty{display:none}
+ /* Layout: one-screen workbench. Date rail | scrolling notes with a flag margin and a minimap | sticky-note codebook grouped by theme. */
 :root{
   --paper:#F8F7F2; --card:#FFFEFA; --ink:#16171D; --muted:#676873; --line:#DEDBD0; --wash:#EFEDE4;
   --on-neon:#16171D; --strip:rgba(255,255,255,.76); --sh:22 23 29;
@@ -1499,6 +1500,57 @@ const authMsg = e => { const m = {
   'auth/unauthorized-domain': 'This web address is not allowed to sign in yet. The site owner needs to add it in Firebase under Authentication, Settings, Authorized domains.',
   'auth/operation-not-allowed': 'This way of signing in is not turned on in Firebase yet.'}[e && e.code]; return m === undefined ? 'Sign-in did not work. Try again.' : m; };
 
+// Only the aggregate byte count and its measurement time are shared. OAuth stays in memory.
+const quotaBytes = 2 ** 30;
+let storageReading = null, storageStop = null, storageToken = '', storageBusy = false, storageStatus = '';
+function storagePanel() {
+  const r = storageReading, ratio = r && r.bytes / quotaBytes;
+  const size = !r ? '' : r.bytes < 1024 ? r.bytes + ' B' : r.bytes < 1048576 ? (r.bytes/1024).toFixed(1)+' KiB' : (r.bytes/1048576).toFixed(1)+' MiB';
+  const level = !r ? '' : ratio >= 1 ? 'Free storage allowance reached.' : ratio >= .95 ? 'Near capacity. Review your plan before adding more data.' : ratio >= .8 ? 'Plan ahead for a storage upgrade.' : '';
+  const pct = r && ratio > 0 && ratio < .001 ? '<0.1%' : r ? (ratio*100).toFixed(1)+'%' : '';
+  return `<section class="space-meter" aria-label="Site storage"><strong>Site storage</strong><span>${r ? esc(size+' of 1 GiB · '+pct) : '1 GiB shared across all projects'}</span>
+    ${r ? '<progress aria-label="Shared storage used" max="1073741824" value="'+Math.min(quotaBytes,r.bytes)+'" style="accent-color:'+(ratio >= .95 ? '#ba4227' : ratio >= .8 ? '#aa7600' : '#268263')+'"></progress>' : '<small>No storage reading yet.</small>'}
+    ${level ? '<b>'+level+'</b>' : ''}${r ? '<small>'+ (Date.now()-r.at>86400000 ? 'Last known reading · ' : 'Measured ') +esc(new Date(r.at).toLocaleString())+'</small>' : ''}
+    ${isAdmin() ? '<button type="button" data-storage-refresh class="linkbtn" '+(storageBusy ? 'disabled' : '')+'>'+(storageBusy ? 'Checking…' : 'Refresh from Google')+'</button>' : ''}
+    <small role="status">${esc(storageStatus)}</small></section>`;
+}
+const repaintStorage = () => document.querySelectorAll('[data-storage-slot]').forEach(e=>{e.innerHTML=storagePanel();});
+function watchStorage() {
+  const owner = me;
+  storageStop = fdb.doc('app/storage').onSnapshot(s => {
+    if (me !== owner) return;
+    const v = s.data(); storageReading = v && Number.isSafeInteger(v.bytes) && v.bytes>=0 && v.at?.toMillis ? {bytes:v.bytes,at:v.at.toMillis()} : null;
+    repaintStorage();
+  }, () => { if (me === owner) {storageStatus='Could not load the shared reading.'; repaintStorage();} });
+}
+async function refreshStorage(interactive) {
+  if (!isAdmin() || storageBusy || (!interactive && !storageToken)) return;
+  const user = fauth.currentUser; storageBusy=true; storageStatus=''; repaintStorage();
+  try {
+    if (!storageToken) {
+      const provider=new firebase.auth.GoogleAuthProvider();
+      provider.addScope('https://www.googleapis.com/auth/monitoring.read');
+      provider.setCustomParameters({login_hint:user.email});
+      const res=await user.reauthenticateWithPopup(provider);
+      if (user.uid!==fauth.currentUser?.uid) return;
+      storageToken=res.credential?.accessToken || '';
+      if (!storageToken) throw Error('Google did not provide monitoring access.');
+    }
+    const project=window.STICKY_FIREBASE_CONFIG.projectId, end=Date.now();
+    const params=new URLSearchParams({filter:'metric.type="firestore.googleapis.com/storage/data_and_index_storage_bytes" AND resource.type="firestore.googleapis.com/Database" AND resource.labels.database_id="(default)" AND project="'+project+'"','interval.startTime':new Date(end-86400000*3).toISOString(),'interval.endTime':new Date(end).toISOString(),pageSize:'1'});
+    const res=await fetch('https://monitoring.googleapis.com/v3/projects/'+encodeURIComponent(project)+'/timeSeries?'+params,{headers:{Authorization:'Bearer '+storageToken},credentials:'omit'});
+    if (!res.ok) {if(res.status===401 || res.status===403) storageToken=''; throw Error(res.status===403?'Google denied monitoring access. Check the read-only permission and Cloud Monitoring API.':res.status===401?'Google access expired. Refresh to reconnect.':'Google Monitoring is unavailable. Try again later.');}
+    const json=await res.json(), p=json.timeSeries?.[0]?.points?.[0], bytes=Number(p?.value?.int64Value), at=Date.parse(p?.interval?.endTime);
+    if (!Number.isSafeInteger(bytes)||bytes<0||!Number.isFinite(at)) throw Error('Google has not reported a storage measurement yet. Try again later.');
+    if (user.uid!==fauth.currentUser?.uid || !isAdmin()) return;
+    if (!storageReading || at>storageReading.at) await fdb.doc('app/storage').set({bytes,at:firebase.firestore.Timestamp.fromMillis(at)});
+    storageStatus='Checked Google Monitoring.';
+  } catch(e) { storageStatus=e.code?.startsWith('auth/')?'Google authorization did not finish. You can refresh again.':e.code?'Could not save the shared reading.':e.message; }
+  finally {storageBusy=false;repaintStorage();}
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-storage-refresh]')) refreshStorage(true);});
+setInterval(()=>{ if(!document.hidden && !RO){repaintStorage();if(storageToken) refreshStorage(false);} },600000);
+
 function gate(view) {
   const g = $('#gate'); if (!view) { G.view = ''; g.hidden = true; return; }
   G.view = view; g.hidden = false; $('#gcard').innerHTML = gateHtml(); G.err = ''; G.note = '';
@@ -1524,7 +1576,7 @@ function gateHtml() {
       return `<li><button class="pitem" data-g="open" data-pid="${esc(x.id)}" style="--c:var(--${NEON[i % NEON.length]})"><b>${n ? esc(n) : 'Locked project'}</b><span>${k} member${k === 1 ? '' : 's'} · owner ${esc(x.owner || '')}${n ? '' : ' · enter its passphrase to open it'}</span></button></li>`; }).join('');
     const none = canCreate() ? '<p>You have no projects yet. Start one for your own study, or wait for a collaborator to add you to theirs.</p>' : `<p>Nobody has added <b>${esc(me.email)}</b> to a project yet. Ask the person who invited you to add this exact address.</p>`;
     return `<h1>Sticky Codes</h1>${who}${err}<h2>Your projects</h2>${list ? `<ul class="plist">${list}</ul>` : none}
-      <div class="grow-btns">${canCreate() ? '<button class="btn primary" data-g="new">+ New project</button>' : ''}${isAdmin() ? '<button class="btn" data-g="people">Who can create projects</button>' : ''}</div>`;
+      <div class="grow-btns">${canCreate() ? '<button class="btn primary" data-g="new">+ New project</button>' : ''}${isAdmin() ? '<button class="btn" data-g="people">Who can create projects</button>' : ''}</div><div data-storage-slot>${storagePanel()}</div>`;
   }
   if (v === 'unlock') return `<h1>Sticky Codes</h1>${who}${err}<form class="gbox" data-gf="unlock"><h2>Enter the passphrase</h2><p>This project is encrypted. If you were invited, ask ${esc((p && p.owner) || 'its owner')} for the passphrase.</p>
     <label>Passphrase<input type="password" id="gPP" autocomplete="off" required autofocus></label>
@@ -1544,12 +1596,13 @@ function gateHtml() {
   return '';
 }
 async function onUser(user) {
+  if (storageStop) storageStop(); storageStop=null; storageReading=null; storageToken=''; storageStatus='';
   closeProject(true); if (unsubProjects) { unsubProjects(); unsubProjects = null; }
   me = null; access = null; G.projects = []; G.pid = null; KEYS.clear(); NAMES.clear();
   if (!user) return gate('signin');
   if (!user.emailVerified) { G.email = user.email || ''; return gate('verify'); }
   me = {email: (user.email || '').toLowerCase(), short: ((user.displayName || user.email || '').trim().split(/[\s@]/)[0] || '').slice(0, 20)};
-  gate('loading'); await loadAccess();
+  gate('loading'); await loadAccess(); watchStorage();
   let first = true;
   unsubProjects = fdb.collection('projects').where('members', 'array-contains', me.email).onSnapshot(snap => {
     G.projects = snap.docs.map(d => ({...d.data(), id: d.id})); const f = first; first = false; onProjects(f);
@@ -1640,6 +1693,7 @@ function renderProjDlg() {
     <form data-pf="rename" class="grow-btns" style="margin:12px 0"><label>Project name <input name="title" value="${esc(pname(p))}" maxlength="80" required></label><button class="btn">Rename project</button></form>
     <h3 class="pjh">Members</h3>${rows}
     ${own ? `<form data-pf="invite" class="grow-btns" style="margin-top:10px"><input type="email" id="pjEmail" placeholder="name@example.com" aria-label="Email address to add" required><button class="btn">Add member</button></form><p class="hint" style="margin-top:6px">A new member signs in to this site with that address. They also need the passphrase: tell them in person or by phone.</p>` : '<p class="hint" style="margin-top:8px">Only the owner can add or remove members.</p>'}
+    <div data-storage-slot>${storagePanel()}</div>
     <p class="err" id="pjErr" hidden></p>
     <div class="dlg-foot" style="justify-content:flex-start"><button class="btn" data-p="switch">Switch project</button><button class="btn" data-p="forget">Forget passphrase on this device</button><button class="btn" data-p="signout">Sign out</button><span class="grow"></span><button class="btn primary" data-p="close">Done</button></div>
     ${own ? (G.confirm === 'del' ? `<div class="grow-btns" style="margin-top:12px"><span>Delete this project and everything in it, for every member? This cannot be undone.</span><button class="mini" data-p="del-yes">Delete it</button><button class="mini" data-p="del-no">Keep it</button></div>` : `<div style="margin-top:12px"><button class="linkbtn hint" data-p="del">Delete this project</button></div>`) : ''}`;

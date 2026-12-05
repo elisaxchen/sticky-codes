@@ -22,6 +22,15 @@ service cloud.firestore {
                     && request.resource.data.emails.size() <= 50;
     }
 
+    // An admin publishes only the site-wide size and the time Google measured it.
+    match /app/storage {
+      allow get: if signedIn();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['bytes', 'at'])
+        && request.resource.data.bytes is int && request.resource.data.bytes >= 0
+        && request.resource.data.at is timestamp && request.resource.data.at <= request.time;
+    }
+
     // A project is visible only to the addresses in its members list. Only its owner changes that list.
     match /projects/{pid} {
       allow read: if signedIn() && myEmail() in resource.data.members;
