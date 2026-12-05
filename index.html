@@ -1637,6 +1637,7 @@ function renderProjDlg() {
   const p = store.proj; if (!p) return; const own = p.owner === me.email, ms = (p.members || []).slice().sort();
   const rows = ms.map(e => `<div class="mrow"><span>${esc(e)}${e === p.owner ? ' (owner)' : ''}${e === me.email ? ' (you)' : ''}</span>${own && e !== p.owner ? `<button class="mini" data-p="rm" data-email="${esc(e)}">Remove</button>` : ''}</div>`).join('');
   $('#pjBody').innerHTML = `<h2 id="pjTitle">${esc(pname(p) || 'Project')}</h2><p class="hint">Encrypted project. Only its members can open it, and only with the passphrase.</p>
+    <form data-pf="rename" class="grow-btns" style="margin:12px 0"><label>Project name <input name="title" value="${esc(pname(p))}" maxlength="80" required></label><button class="btn">Rename project</button></form>
     <h3 class="pjh">Members</h3>${rows}
     ${own ? `<form data-pf="invite" class="grow-btns" style="margin-top:10px"><input type="email" id="pjEmail" placeholder="name@example.com" aria-label="Email address to add" required><button class="btn">Add member</button></form><p class="hint" style="margin-top:6px">A new member signs in to this site with that address. They also need the passphrase: tell them in person or by phone.</p>` : '<p class="hint" style="margin-top:8px">Only the owner can add or remove members.</p>'}
     <p class="err" id="pjErr" hidden></p>
@@ -1665,6 +1666,19 @@ $('#projDlg').addEventListener('click', async e => {
 });
 $('#projDlg').addEventListener('submit', async e => {
   const f = e.target.closest('[data-pf]'); if (!f || !store.proj) return; e.preventDefault();
+  if (f.dataset.pf === 'rename') {
+    const p = store.proj, name = f.elements.title.value.trim();
+    if (!name || name.length > 80) return pjErr('Enter a name of 1 to 80 characters.');
+    if (name === pname(p)) return;
+    const button = f.querySelector('button'); button.disabled = true;
+    try {
+      const encrypted = await seal(store.dek, 'projects/' + p.id + '/name', name);
+      await fdb.collection('projects').doc(p.id).update({name: encrypted});
+      if (store.pid === p.id) toast('Project renamed');
+    } catch (err) { if (store.pid === p.id) pjErr('The name could not be saved. Check your connection and project access.'); }
+    finally { button.disabled = false; }
+    return;
+  }
   const em = $('#pjEmail').value.trim().toLowerCase(); if (!validEmail(em)) return pjErr('That does not look like an email address.');
   try { await fdb.collection('projects').doc(store.proj.id).update({members: firebase.firestore.FieldValue.arrayUnion(em)}); } catch (err) { pjErr('That did not work. Check your connection and try again.'); }
 });

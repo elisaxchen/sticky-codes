@@ -32,6 +32,13 @@ service cloud.firestore {
                     && request.resource.data.owner == resource.data.owner
                     && request.resource.data.owner in request.resource.data.members
                     && request.resource.data.members.size() <= 20;
+      // Verified members may change only the encrypted title.
+      allow update: if signedIn() && myEmail() in resource.data.members
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+                    && request.resource.data.name is map
+                    && request.resource.data.name.keys().hasOnly(['iv', 'ct'])
+                    && request.resource.data.name.iv is string
+                    && request.resource.data.name.ct is string;
       allow delete: if signedIn() && resource.data.owner == myEmail();
 
       function isMember() { return signedIn() && myEmail() in get(/databases/$(database)/documents/projects/$(pid)).data.members; }
