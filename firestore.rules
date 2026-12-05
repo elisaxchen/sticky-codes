@@ -24,7 +24,7 @@ service cloud.firestore {
 
     // An admin publishes only the site-wide size and the time Google measured it.
     match /app/storage {
-      allow get: if signedIn();
+      allow get: if isAdmin();
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['bytes', 'at'])
         && request.resource.data.bytes is int && request.resource.data.bytes >= 0

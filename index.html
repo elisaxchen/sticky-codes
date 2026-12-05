@@ -1504,6 +1504,7 @@ const authMsg = e => { const m = {
 const quotaBytes = 2 ** 30;
 let storageReading = null, storageStop = null, storageToken = '', storageBusy = false, storageStatus = '';
 function storagePanel() {
+  if (!isAdmin()) return '';
   const r = storageReading, ratio = r && r.bytes / quotaBytes;
   const size = !r ? '' : r.bytes < 1024 ? r.bytes + ' B' : r.bytes < 1048576 ? (r.bytes/1024).toFixed(1)+' KiB' : (r.bytes/1048576).toFixed(1)+' MiB';
   const level = !r ? '' : ratio >= 1 ? 'Free storage allowance reached.' : ratio >= .95 ? 'Near capacity. Review your plan before adding more data.' : ratio >= .8 ? 'Plan ahead for a storage upgrade.' : '';
@@ -1602,7 +1603,7 @@ async function onUser(user) {
   if (!user) return gate('signin');
   if (!user.emailVerified) { G.email = user.email || ''; return gate('verify'); }
   me = {email: (user.email || '').toLowerCase(), short: ((user.displayName || user.email || '').trim().split(/[\s@]/)[0] || '').slice(0, 20)};
-  gate('loading'); await loadAccess(); watchStorage();
+  gate('loading'); await loadAccess(); if (isAdmin()) watchStorage();
   let first = true;
   unsubProjects = fdb.collection('projects').where('members', 'array-contains', me.email).onSnapshot(snap => {
     G.projects = snap.docs.map(d => ({...d.data(), id: d.id})); const f = first; first = false; onProjects(f);
