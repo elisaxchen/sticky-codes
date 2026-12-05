@@ -14,13 +14,11 @@
 .space-meter{display:grid;gap:4px;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:10px;font:13px/1.45 var(--ui)}.space-meter progress{width:100%;height:9px}.space-meter small{color:var(--muted)}.space-meter button{justify-self:start}.space-meter small:empty{display:none}
  /* Layout: one-screen workbench. Date rail | scrolling notes with a flag margin and a minimap | sticky-note codebook grouped by theme. */
 :root{
-  --paper:#F8F7F2; --card:#FFFEFA; --ink:#16171D; --muted:#676873; --line:#DEDBD0; --wash:#EFEDE4;
+  color-scheme:light; --paper:#F2EFE9; --card:#FFFEFB; --ink:#262521; --muted:#635F59; --line:#D8D5CF; --wash:#E9E7E3;
   --on-neon:#16171D; --strip:rgba(255,255,255,.76); --sh:22 23 29;
   --cyan:#1BE4F2; --pink:#FF4FD8; --lime:#E4FF4A; --yellow:#FFF27A; --orange:#FFA63D; --green:#6DEB5C; --violet:#D684FF; --coral:#FF9C94;
   --display:"Archivo","Arial Narrow",Arial,sans-serif; --ui:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --read:"Source Serif 4",Georgia,"Times New Roman",serif;
 }
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --paper:#16171D; --card:#1F2029; --ink:#F4F3EC; --muted:#A5A6B0; --line:#363743; --wash:#282933; --sh:0 0 0; color-scheme:dark } }
-:root[data-theme="dark"]{ --paper:#16171D; --card:#1F2029; --ink:#F4F3EC; --muted:#A5A6B0; --line:#363743; --wash:#282933; --sh:0 0 0; color-scheme:dark }
 
 html,body{height:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--ui);overflow:hidden}
@@ -1557,6 +1555,7 @@ function gate(view) {
   G.view = view; g.hidden = false; $('#gcard').innerHTML = gateHtml(); G.err = ''; G.note = '';
   const f = $('#gcard [autofocus]'); if (f) f.focus();
 }
+const welcomeIntro = `<h1>Welcome!</h1><p>I created Sticky Code to bring my field notes, interviews, texts, and archival sources onto one board. Highlight a passage, give it a code, and group related codes into themes.</p><p>Your notes, codes, and source materials are encrypted in your browser before they’re saved.</p>`;
 function gateHtml() {
   const err = (G.err ? `<p class="gerr" role="alert">${esc(G.err)}</p>` : '') + (G.note ? `<p class="gok" role="status">${esc(G.note)}</p>` : '');
   const who = me ? `<div class="who">Signed in as ${esc(me.email)} <button class="linkbtn" data-g="signout">Sign out</button></div>` : '';
@@ -1564,7 +1563,7 @@ function gateHtml() {
   if (v === 'loading') return `<h1>Sticky Codes</h1><p>Opening…</p>`;
   if (v === 'unconfigured') return `<h1>Sticky Codes</h1><div class="gbox"><h2>Code a field note</h2><p>Open a temporary board to code passages, group them into themes, and export a read-only copy to share.</p><p>Work stays in this tab. Before closing it, use Export → Full backup to save an editable copy. Exported files are unencrypted.</p><button class="btn primary" data-g="temporary">Open temporary board</button><p class="gnote">Shared projects and live editing will be available once Firebase is connected.</p></div>`;
   if (v === 'insecure') return `<h1>Sticky Codes</h1><div class="gbox"><h2>This browser cannot encrypt here</h2><p>Open the site through its https:// address in a current version of Chrome, Edge, Firefox or Safari.</p></div>`;
-  if (v === 'signin') return `<h1>Sticky Codes</h1><p>Code field notes and interviews with sticky notes, alone or together. Everything you add is encrypted with your project’s passphrase before it leaves this browser.</p>${err}
+  if (v === 'signin') return `${welcomeIntro}${err}
     <form class="gbox" data-gf="signin"><button type="button" class="btn primary" data-g="google">Continue with Google</button><p class="gnote">or use an email address and a password</p>
     <label>Email<input type="email" id="gEmail" autocomplete="username" required></label><label>Password<input type="password" id="gPass" autocomplete="current-password" required></label>
     <div class="grow-btns"><button class="btn">Sign in</button><button type="button" class="btn" data-g="signup">Create account</button><span class="grow"></span><button type="button" class="linkbtn gnote" data-g="reset">Forgot password</button></div></form>`;
@@ -1576,7 +1575,7 @@ function gateHtml() {
     const list = G.projects.slice().sort((a, b) => (pname(a) || '~').localeCompare(pname(b) || '~')).map((x, i) => { const n = pname(x), k = (x.members || []).length;
       return `<li><button class="pitem" data-g="open" data-pid="${esc(x.id)}" style="--c:var(--${NEON[i % NEON.length]})"><b>${n ? esc(n) : 'Locked project'}</b><span>${k} member${k === 1 ? '' : 's'} · owner ${esc(x.owner || '')}${n ? '' : ' · enter its passphrase to open it'}</span></button></li>`; }).join('');
     const none = canCreate() ? '<p>You have no projects yet. Start one for your own study, or wait for a collaborator to add you to theirs.</p>' : `<p>Nobody has added <b>${esc(me.email)}</b> to a project yet. Ask the person who invited you to add this exact address.</p>`;
-    return `<h1>Sticky Codes</h1>${who}${err}<h2>Your projects</h2>${list ? `<ul class="plist">${list}</ul>` : none}
+    return `${welcomeIntro}${who}${err}<h2>Your projects</h2>${list ? `<ul class="plist">${list}</ul>` : none}
       <div class="grow-btns">${canCreate() ? '<button class="btn primary" data-g="new">+ New project</button>' : ''}${isAdmin() ? '<button class="btn" data-g="people">Who can create projects</button>' : ''}</div><div data-storage-slot>${storagePanel()}</div>`;
   }
   if (v === 'unlock') return `<h1>Sticky Codes</h1>${who}${err}<form class="gbox" data-gf="unlock"><h2>Enter the passphrase</h2><p>This project is encrypted. If you were invited, ask ${esc((p && p.owner) || 'its owner')} for the passphrase.</p>
